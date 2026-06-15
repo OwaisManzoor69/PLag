@@ -6,8 +6,8 @@ from django.shortcuts import get_object_or_404
 from django.http import HttpResponse
 from django.contrib.auth.models import User
 
-from .models import Report, AnalysisResult, MatchedSource, CorpusDocument
-from .serializers import ReportSerializer, AnalysisResultSerializer, MatchedSourceSerializer
+from .models import Report, AnalysisResult, MatchedSource, CorpusDocument, FormattingTemplate, FormattingComplianceResult
+from .serializers import ReportSerializer, AnalysisResultSerializer, MatchedSourceSerializer, FormattingTemplateSerializer, FormattingComplianceResultSerializer
 from apps.analyzer.services.extractor import TextExtractor
 from apps.analyzer.services.plagiarism import PlagiarismAnalyzer
 from apps.analyzer.services.ai_detector import AIDetector
@@ -37,6 +37,12 @@ class ReportListCreateView(generics.ListCreateAPIView):
         
         # Get target user (default to seeded student)
         target_user = request.user if request.user.is_authenticated else User.objects.first()
+
+        if target_user is None:
+            return Response(
+                {"error": "No user account found. Please run the database seed command first: python manage.py seed_db"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         
         # 1. Save Report model instance
         report = Report.objects.create(
@@ -95,13 +101,57 @@ class ReportListCreateView(generics.ListCreateAPIView):
                     status=source['status']
                 )
 
+            # 9. Perform Formatting Compliance Check
+            active_template = FormattingTemplate.objects.filter(is_active=True).first()
+            if active_template:
+                from apps.analyzer.services.compliance_engine import TemplateComplianceEngine
+                try:
+                    report.file.seek(0)
+                except Exception:
+                    pass
+                comp_result = TemplateComplianceEngine.analyze_report(
+                    report.file, 
+                    filename, 
+                    active_template.structure_data
+                )
+                FormattingComplianceResult.objects.create(
+                    report=report,
+                    template=active_template,
+                    compliance_percentage=comp_result['compliance_percentage'],
+                    details=comp_result['details']
+                )
+            else:
+                FormattingComplianceResult.objects.create(
+                    report=report,
+                    template=None,
+                    compliance_percentage=100.0,
+                    details={
+                        "structure": [],
+                        "headings": [],
+                        "section_order": {"passed": True, "details": "No active template to compare against"},
+                        "formatting": {},
+                        "summary": {
+                            "total_checks": 0,
+                            "passed_checks": 0,
+                            "failed_checks": 0,
+                            "compliance_percentage": 100
+                        }
+                    }
+                )
+
             # Return complete Report structure
             response_serializer = ReportSerializer(report)
             return Response(response_serializer.data, status=status.HTTP_201_CREATED)
 
         except Exception as e:
-            report.delete()
-            return Response({"error": f"Failed to analyze file: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            import traceback
+            try:
+                report.delete()
+            except Exception:
+                pass
+            error_detail = str(e)
+            print(f"[UPLOAD ERROR] {traceback.format_exc()}")
+            return Response({"error": f"Failed to analyze file: {error_detail}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class ReportDetailView(generics.RetrieveDestroyAPIView):
     """
@@ -197,3 +247,89 @@ class DownloadReportView(APIView):
         response = HttpResponse(full_text, content_type='text/plain; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="analysis_report_{report.id}.txt"'
         return response
+
+class FormattingTemplateListCreateView(generics.ListCreateAPIView):
+    """
+    List templates or upload a new one. Public for demo ease.
+    """
+    serializer_class = FormattingTemplateSerializer
+    permission_classes = [permissions.AllowAny]
+    queryset = FormattingTemplate.objects.all().order_by('-upload_date')
+
+    def perform_create(self, serializer):
+        file_obj = self.request.FILES.get('file')
+        filename = file_obj.name
+        
+        # Save first to get standard storage location
+        instance = serializer.save(filename=filename, is_active=True)
+
+        try:
+            from apps.analyzer.services.compliance_engine import TemplateComplianceEngine
+            file_obj.seek(0)
+            extracted = TemplateComplianceEngine.extract_document_info(file_obj, filename)
+            instance.structure_data = {
+                "formatting": extracted["formatting"],
+                "structure": extracted["structure"],
+                "headings": extracted["headings"]
+            }
+            instance.save()
+        except Exception:
+            # Resilient fallback if structure extraction fails
+            instance.structure_data = {
+                "formatting": {
+                    "font_family": "Times New Roman",
+                    "font_size": 12.0,
+                    "alignment": "Justified",
+                    "line_spacing": 1.5,
+                    "margins": {"top": 1.0, "bottom": 1.0, "left": 1.0, "right": 1.0},
+                    "page_numbering": True
+                },
+                "structure": {
+                    "cover_page": True,
+                    "abstract": True,
+                    "acknowledgement": True,
+                    "table_of_contents": True,
+                    "list_of_figures": False,
+                    "list_of_tables": False,
+                    "chapters": ["Introduction", "Methodology", "Conclusion"],
+                    "references": True
+                },
+                "headings": [
+                    {"text": "Abstract", "style": "Heading"},
+                    {"text": "Introduction", "style": "Heading"},
+                    {"text": "Methodology", "style": "Heading"},
+                    {"text": "Conclusion", "style": "Heading"},
+                    {"text": "References", "style": "Heading"}
+                ]
+            }
+            instance.save()
+
+class FormattingTemplateDetailView(generics.DestroyAPIView):
+    """
+    Delete a template.
+    """
+    serializer_class = FormattingTemplateSerializer
+    permission_classes = [permissions.AllowAny]
+    queryset = FormattingTemplate.objects.all()
+
+class ActiveTemplateView(APIView):
+    """
+    Retrieve details of the active formatting template.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        active = FormattingTemplate.objects.filter(is_active=True).first()
+        if active:
+            serializer = FormattingTemplateSerializer(active)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response({"message": "No active template found"}, status=status.HTTP_404_NOT_FOUND)
+
+class AdminReportListView(generics.ListAPIView):
+    """
+    Retrieve all reports in the system.
+    """
+    serializer_class = ReportSerializer
+    permission_classes = [permissions.AllowAny]
+    queryset = Report.objects.all().order_by('-upload_date')
+

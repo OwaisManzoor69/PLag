@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Report, AnalysisResult, MatchedSource, CorpusDocument
+from .models import Report, AnalysisResult, MatchedSource, CorpusDocument, FormattingTemplate, FormattingComplianceResult
 
 class CorpusDocumentSerializer(serializers.ModelSerializer):
     class Meta:
@@ -22,11 +22,24 @@ class AnalysisResultSerializer(serializers.ModelSerializer):
             'sentence_analysis', 'created_at', 'matched_sources'
         )
 
+class FormattingTemplateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FormattingTemplate
+        fields = ('id', 'title', 'file', 'filename', 'is_active', 'upload_date', 'structure_data')
+        read_only_fields = ('filename', 'upload_date', 'structure_data')
+
+class FormattingComplianceResultSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FormattingComplianceResult
+        fields = ('id', 'compliance_percentage', 'details', 'created_at')
+
 class ReportSerializer(serializers.ModelSerializer):
     analysis_result = AnalysisResultSerializer(read_only=True)
+    compliance_result = FormattingComplianceResultSerializer(read_only=True)
     user_name = serializers.CharField(source='user.username', read_only=True)
 
     class Meta:
         model = Report
-        fields = ('id', 'filename', 'file', 'upload_date', 'user_name', 'analysis_result')
+        fields = ('id', 'filename', 'file', 'upload_date', 'user_name', 'analysis_result', 'compliance_result')
         read_only_fields = ('filename', 'upload_date')
+

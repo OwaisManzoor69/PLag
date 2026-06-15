@@ -22,9 +22,12 @@ export default function Login() {
       });
 
       if (response.status === 200) {
+        const userData = response.data.user;
         localStorage.setItem('access_token', response.data.access);
         localStorage.setItem('refresh_token', response.data.refresh);
-        localStorage.setItem('user', JSON.stringify(response.data.user));
+        localStorage.setItem('user', JSON.stringify(userData));
+        localStorage.setItem('view_mode', userData.is_staff ? 'admin' : 'student');
+        sessionStorage.setItem('auto_login_done', '1');
         navigate('/dashboard');
       }
     } catch (err) {

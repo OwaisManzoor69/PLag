@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Download, Printer, Search, Filter, ShieldAlert, Cpu, Check, FileText, ChevronLeft, ChevronRight, HelpCircle, Loader2 } from 'lucide-react';
+import { ArrowLeft, Download, Printer, Search, Filter, ShieldAlert, Cpu, Check, FileText, ChevronLeft, ChevronRight, HelpCircle, Loader2, CheckSquare, ListTodo, FileSpreadsheet } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
@@ -149,6 +149,10 @@ export default function ResultDetail() {
   const similarityScore = analysis.similarity_score ?? 0;
   const sentenceAnalysis = analysis.sentence_analysis || [];
 
+  const complianceResult = report.compliance_result || {};
+  const compliancePercentage = complianceResult.compliance_percentage ?? 100;
+  const complianceDetails = complianceResult.details || {};
+
   // Filter & Search similar sources
   const filteredSources = sources.filter(src => {
     const matchesSearch = src.source_name.toLowerCase().includes(searchQuery.toLowerCase());
@@ -229,18 +233,18 @@ export default function ResultDetail() {
 
         {/* Printable Header */}
         <div className="hidden print:block border-b-2 border-slate-300 pb-4 mb-4">
-          <h1 className="text-3xl font-extrabold">VERITAS SCAN REPORT</h1>
+          <h1 className="text-3xl font-extrabold">FYDP REPORT PORTAL</h1>
           <p className="text-sm text-slate-500 mt-1">Document authenticity audit summary</p>
           <div className="grid grid-cols-2 gap-4 text-xs mt-3">
             <div><strong>File Name:</strong> {report.filename}</div>
             <div><strong>Date:</strong> {new Date(report.upload_date).toLocaleString()}</div>
             <div><strong>User:</strong> {report.user_name || "Authorized Student"}</div>
-            <div><strong>Verification Score:</strong> Plagiarism: {plagPercentage}%, AI: {aiPercentage}%</div>
+            <div><strong>Verification Score:</strong> Plagiarism: {plagPercentage}%, AI: {aiPercentage}%, Compliance: {compliancePercentage}%</div>
           </div>
         </div>
 
         {/* Diagnostic Circular Dashboard */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
           <CircularProgress 
             title="Plagiarism Score" 
             percentage={plagPercentage} 
@@ -252,6 +256,12 @@ export default function ResultDetail() {
             percentage={aiPercentage} 
             colorClass="text-amber-500" 
             icon={<Cpu className="w-5 h-5 text-amber-500 mb-0.5" />}
+          />
+          <CircularProgress 
+            title="Formatting Compliance" 
+            percentage={compliancePercentage} 
+            colorClass="text-indigo-500" 
+            icon={<CheckSquare className="w-5 h-5 text-indigo-500 mb-0.5" />}
           />
           <CircularProgress 
             title="Human Content Score" 
@@ -334,6 +344,156 @@ export default function ResultDetail() {
             </div>
           </div>
         </div>
+        {/* Formatting Compliance Audit Section */}
+        {complianceResult && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 print-card">
+            {/* Column 1: Summary & Structural Checks */}
+            <div className="bg-white dark:bg-dark-900 border border-slate-200/50 dark:border-slate-800 p-6 rounded-3xl shadow-sm flex flex-col gap-5">
+              <div>
+                <h3 className="text-base font-bold flex items-center gap-2 text-slate-800 dark:text-slate-200">
+                  <CheckSquare className="w-4 h-4 text-indigo-500" />
+                  <span>Structure Validation</span>
+                </h3>
+                <p className="text-[10px] text-slate-500">Verifying presence of standard academic sections.</p>
+              </div>
+
+              {/* Progress Bar for Structure */}
+              <div className="bg-slate-50 dark:bg-dark-950/40 p-4.5 rounded-2xl border border-slate-100 dark:border-slate-850">
+                <div className="flex justify-between text-xs font-semibold mb-2">
+                  <span>Structural Integrity</span>
+                  <span>{complianceDetails.summary ? `${complianceDetails.summary.passed_checks}/${complianceDetails.summary.total_checks} Passed` : ''}</span>
+                </div>
+                <div className="w-full h-2.5 bg-slate-100 dark:bg-dark-950 rounded-full overflow-hidden border border-slate-200/50 dark:border-slate-800">
+                  <div 
+                    className="h-full bg-gradient-to-r from-indigo-500 to-brand-500 transition-all duration-500"
+                    style={{ width: `${compliancePercentage}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Checklist */}
+              <div className="flex flex-col gap-2.5 max-h-64 overflow-y-auto pr-1">
+                {complianceDetails.structure?.map((item, idx) => (
+                  <div key={idx} className="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-850/50">
+                    <span className="font-medium text-slate-600 dark:text-slate-350">{item.name}</span>
+                    <span className={`flex items-center gap-1 font-bold ${item.passed ? 'text-emerald-500' : 'text-rose-500'}`}>
+                      {item.passed ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Found</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-sm font-black">✗</span>
+                          <span>Missing</span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                ))}
+                {(!complianceDetails.structure || complianceDetails.structure.length === 0) && (
+                  <p className="text-xs text-slate-400 italic text-center py-10">No structural items checked.</p>
+                )}
+              </div>
+            </div>
+
+            {/* Column 2: Headings Sequence Validation */}
+            <div className="bg-white dark:bg-dark-900 border border-slate-200/50 dark:border-slate-800 p-6 rounded-3xl shadow-sm flex flex-col gap-5">
+              <div>
+                <h3 className="text-base font-bold flex items-center gap-2 text-slate-800 dark:text-slate-200">
+                  <ListTodo className="w-4 h-4 text-indigo-500" />
+                  <span>Headings & Order</span>
+                </h3>
+                <p className="text-[10px] text-slate-500">Checking if sections appear in correct order sequence.</p>
+              </div>
+
+              {/* Sequence Order Card */}
+              {complianceDetails.section_order && (
+                <div className={`p-4 rounded-2xl border text-xs flex items-start gap-3 ${
+                  complianceDetails.section_order.passed 
+                    ? 'bg-emerald-500/5 border-emerald-500/20 text-emerald-600 dark:text-emerald-400' 
+                    : 'bg-rose-500/5 border-rose-500/20 text-rose-600 dark:text-rose-400'
+                }`}>
+                  <span className="text-lg mt-0.5 leading-none">{complianceDetails.section_order.passed ? '✓' : '✗'}</span>
+                  <div>
+                    <span className="font-bold block">Sequence Integrity</span>
+                    <span className="text-[10px] opacity-90">{complianceDetails.section_order.details}</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Headings Matching List */}
+              <div className="flex flex-col gap-2 max-h-64 overflow-y-auto pr-1">
+                {complianceDetails.headings?.map((item, idx) => (
+                  <div key={idx} className="flex items-center justify-between text-xs py-2 bg-slate-50/50 dark:bg-dark-850/40 px-3 rounded-xl border border-slate-100/50 dark:border-slate-850">
+                    <span className="font-bold truncate max-w-[180px] text-slate-700 dark:text-slate-350">{item.heading}</span>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${item.passed ? 'bg-emerald-500/10 text-emerald-500' : 'bg-rose-500/10 text-rose-500'}`}>
+                      {item.passed ? '✓ Present' : '✗ Missing'}
+                    </span>
+                  </div>
+                ))}
+                {(!complianceDetails.headings || complianceDetails.headings.length === 0) && (
+                  <p className="text-xs text-slate-400 italic text-center py-10">No specific headings registered.</p>
+                )}
+              </div>
+            </div>
+
+            {/* Column 3: Detailed Formatting Validation */}
+            <div className="bg-white dark:bg-dark-900 border border-slate-200/50 dark:border-slate-800 p-6 rounded-3xl shadow-sm flex flex-col gap-4">
+              <div>
+                <h3 className="text-base font-bold flex items-center gap-2 text-slate-800 dark:text-slate-200">
+                  <FileSpreadsheet className="w-4 h-4 text-indigo-500" />
+                  <span>Formatting Audit</span>
+                </h3>
+                <p className="text-[10px] text-slate-500">Comparing font, size, line spacing and margins.</p>
+              </div>
+
+              {/* Formatting Grid Table */}
+              <div className="flex flex-col gap-3 max-h-96 overflow-y-auto pr-1">
+                {complianceDetails.formatting && Object.entries(complianceDetails.formatting).map(([key, value]) => {
+                  const labelMap = {
+                    font_family: "Font Family",
+                    font_size: "Font Size",
+                    alignment: "Paragraph Alignment",
+                    line_spacing: "Line Spacing",
+                    margins: "Page Margins",
+                    page_numbering: "Page Numbers"
+                  };
+                  const label = labelMap[key] || key;
+                  
+                  return (
+                    <div key={key} className="flex flex-col gap-1.5 p-3 rounded-2xl bg-slate-50/50 dark:bg-dark-850/50 border border-slate-100/50 dark:border-slate-850/80">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-700 dark:text-slate-350">{label}</span>
+                        <span className={`flex items-center gap-0.5 text-[10px] font-bold ${value.passed ? 'text-emerald-500' : 'text-rose-500'}`}>
+                          {value.passed ? <Check className="w-3.5 h-3.5" /> : <span className="text-xs font-black">✗</span>}
+                          <span>{value.passed ? 'Pass' : 'Fail'}</span>
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-[10px] text-slate-500">
+                        <div>
+                          <span className="block text-[8px] uppercase tracking-wider text-slate-400">Expected</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-250">
+                            {typeof value.expected === 'boolean' ? (value.expected ? 'Required' : 'Any') : value.expected}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="block text-[8px] uppercase tracking-wider text-slate-400">Actual</span>
+                          <span className={`font-semibold ${value.passed ? 'text-slate-800 dark:text-slate-250' : 'text-rose-500 font-bold'}`}>
+                            {typeof value.actual === 'boolean' ? (value.actual ? 'Detected' : 'Not Detected') : value.actual}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                {!complianceDetails.formatting && (
+                  <p className="text-xs text-slate-400 italic text-center py-10">No formatting checks executed.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Highlights Document Viewer */}
         <div className="bg-white dark:bg-dark-900 border border-slate-200/50 dark:border-slate-800 rounded-3xl shadow-sm flex flex-col overflow-hidden print-card">
@@ -368,7 +528,7 @@ export default function ResultDetail() {
                 }`}
               >
                 <span className="w-2 h-2 rounded-full bg-amber-500" />
-                <span>AI Flags</span>
+                <span>FYDP Report Portal</span>
               </button>
 
               <button
@@ -388,7 +548,7 @@ export default function ResultDetail() {
           {/* Text Container */}
           <div className="p-8 max-h-96 overflow-y-auto leading-relaxed text-sm bg-slate-50/30 dark:bg-dark-900/30 border-b border-slate-200/50 dark:border-slate-800 print:max-h-full print:overflow-visible">
             {sentenceAnalysis.length === 0 ? (
-              <p className="text-slate-400 italic">No text content parsed.</p>
+              <p className="text-slate-400 italic">&copy; {new Date().getFullYear()} FYDP Report Portal. Built for FYP Presentation. All rights reserved.</p>
             ) : (
               <p className="text-justify font-serif text-slate-800 dark:text-slate-200 leading-loose">
                 {sentenceAnalysis.map((sent, index) => {

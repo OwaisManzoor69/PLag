@@ -57,3 +57,37 @@ class MatchedSource(models.Model):
 
     def __str__(self):
         return f"{self.source_name} - {self.similarity_percentage}%"
+
+class FormattingTemplate(models.Model):
+    """
+    Templates uploaded by the admin to define formatting standards.
+    """
+    title = models.CharField(max_length=255)
+    file = models.FileField(upload_to='templates/')
+    filename = models.CharField(max_length=255)
+    is_active = models.BooleanField(default=True)
+    upload_date = models.DateTimeField(auto_now_add=True)
+    structure_data = models.JSONField(default=dict, blank=True)
+
+    def save(self, *args, **kwargs):
+        if self.is_active:
+            # Mark all other templates as inactive
+            FormattingTemplate.objects.filter(is_active=True).exclude(pk=self.pk).update(is_active=False)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.title} (Active: {self.is_active})"
+
+class FormattingComplianceResult(models.Model):
+    """
+    Detailed validation results mapping a report against the active formatting template.
+    """
+    report = models.OneToOneField(Report, on_delete=models.CASCADE, related_name='compliance_result')
+    template = models.ForeignKey(FormattingTemplate, on_delete=models.SET_NULL, null=True, blank=True)
+    compliance_percentage = models.FloatField(default=0.0)
+    details = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Compliance: {self.report.filename} ({self.compliance_percentage}%)"
+

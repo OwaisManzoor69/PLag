@@ -7,13 +7,13 @@ export default function Footer() {
       <div className="flex flex-col items-center gap-3">
         <div className="flex items-center gap-2 text-lg font-bold bg-gradient-to-r from-brand-400 to-indigo-500 bg-clip-text text-transparent">
           <Shield className="w-5 h-5 text-brand-500 fill-brand-500/10" />
-          <span>Veritas</span>
+          <span>FYDP Report Portal</span>
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md">
           Advanced statistical analytics platform for AI text classification and academic plagiarism detection.
         </p>
         <p className="text-[10px] text-slate-400 dark:text-slate-600 mt-2">
-          &copy; {new Date().getFullYear()} Veritas. Built for FYP Presentation. All rights reserved.
+          &copy; {new Date().getFullYear()} FYDP Report Portal. Built for FYP Presentation. All rights reserved.
         </p>
       </div>
     </footer>

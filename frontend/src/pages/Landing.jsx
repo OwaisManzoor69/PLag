@@ -53,7 +53,7 @@ export default function Landing() {
           <h1 className="text-5xl md:text-6xl font-extrabold tracking-tight leading-tight">
             Verify Content Authenticity with{" "}
             <span className="bg-gradient-to-r from-brand-400 via-indigo-500 to-purple-500 bg-clip-text text-transparent">
-              Veritas
+              FYDP Report Portal
             </span>
           </h1>
 
